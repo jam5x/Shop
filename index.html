@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your Receipt</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 30px 15px;
+      background: #f3f4f6;
+      color: #202124;
+      font-family: Arial, sans-serif;
+    }
+    .receipt {
+      max-width: 440px;
+      margin: auto;
+      padding: 30px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px #00000012;
+    }
+    h1 { text-align: center; margin: 0 0 8px; }
+    .subtitle { text-align: center; color: #777; }
+    .meta {
+      border-top: 1px dashed #bbb;
+      border-bottom: 1px dashed #bbb;
+      padding: 15px 0;
+      margin: 20px 0;
+      font-size: 14px;
+    }
+    .meta div { margin: 6px 0; }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .item-name { flex: 1; }
+    .item-detail { color: #777; font-size: 13px; margin-top: 4px; }
+    .total {
+      display: flex;
+      justify-content: space-between;
+      font-size: 21px;
+      font-weight: bold;
+      padding-top: 20px;
+    }
+    .thanks { text-align: center; margin-top: 30px; color: #777; }
+    .message { text-align: center; padding: 35px 10px; }
+    @media print {
+      body { background: white; padding: 0; }
+      .receipt { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="receipt">
+    <h1>Your Shop</h1>
+    <div class="subtitle">Online receipt</div>
+
+    <div id="content" class="message">Loading your receipt...</div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://tfjinaxeeoyoatllkumo.supabase.co";
+    const PUBLISHABLE_KEY = "sb_publishable__Li0ymvTmus7LNo8ahFNBA_F_ZgUyPZ";
+
+    async function loadReceipt() {
+      const id = new URLSearchParams(location.search).get("id");
+      const content = document.getElementById("content");
+
+      if (!id) {
+        content.textContent = "No receipt was specified.";
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `${SUPABASE_URL}/functions/v1/receipts?id=${encodeURIComponent(id)}`,
+          { headers: { apikey: PUBLISHABLE_KEY } }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.receipt) {
+          throw new Error("Receipt not found.");
+        }
+
+        const receipt = result.receipt;
+        const date = new Date(receipt.created_at);
+
+        content.className = "";
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+
+        const number = document.createElement("div");
+        number.textContent = "Receipt: " + receipt.receipt_number;
+
+        const dateLine = document.createElement("div");
+        dateLine.textContent = "Date: " + date.toLocaleString("en-GB");
+
+        meta.append(number, dateLine);
+
+        const items = document.createElement("div");
+
+        receipt.items.forEach(item => {
+          const row = document.createElement("div");
+          row.className = "item";
+
+          const description = document.createElement("div");
+          description.className = "item-name";
+
+          const name = document.createElement("div");
+          name.textContent = item.name;
+
+          const detail = document.createElement("div");
+          detail.className = "item-detail";
+          detail.textContent =
+            `${item.quantity} × £${Number(item.price).toFixed(2)}`;
+
+          description.append(name, detail);
+
+          const price = document.createElement("strong");
+          price.textContent =
+            "£" + (Number(item.quantity) * Number(item.price)).toFixed(2);
+
+          row.append(description, price);
+          items.append(row);
+        });
+
+        const total = document.createElement("div");
+        total.className = "total";
+
+        const totalLabel = document.createElement("span");
+        totalLabel.textContent = "Total";
+
+        const totalAmount = document.createElement("span");
+        totalAmount.textContent =
+          "£" + Number(receipt.total).toFixed(2);
+
+        total.append(totalLabel, totalAmount);
+
+        const thanks = document.createElement("div");
+        thanks.className = "thanks";
+        thanks.textContent = "Thank you for shopping with us.";
+
+        content.replaceChildren(meta, items, total, thanks);
+
+      } catch (error) {
+        content.textContent =
+          "Sorry, we couldn't load this receipt. Please check the QR code and try again.";
+      }
+    }
+
+    loadReceipt();
+  </script>
+</body>
+</html>
